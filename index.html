@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tutorial: App Node.js con MySQL</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.7.0/highlight.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="progress-bar">
+                <div class="progress" id="progress"></div>
+            </div>
+        </header>
+        
+        <main id="slide-container">
+            <!-- Slide 1: Intro -->
+            <div class="slide active" id="slide-1">
+                <div class="content-wrapper">
+                    <h1>Construyendo una API REST con Node.js y MySQL</h1>
+                    <p class="subtitle">Una guía paso a paso para crear una arquitectura por capas</p>
+                    <div class="intro-icon">🚀</div>
+                    <p>Aprenderemos a conectar una base de datos, estructurar nuestro código y crear endpoints funcionales.</p>
+                </div>
+            </div>
+
+            <!-- Slide 2: Requisitos -->
+            <div class="slide" id="slide-2">
+                <h2>Requisitos Previos</h2>
+                <div class="card-grid">
+                    <div class="card">
+                        <h3>Node.js</h3>
+                        <p>Entorno de ejecución para JavaScript en el servidor.</p>
+                    </div>
+                    <div class="card">
+                        <h3>MySQL</h3>
+                        <p>Sistema de gestión de bases de datos relacional.</p>
+                    </div>
+                    <div class="card">
+                        <h3>Editor de Código</h3>
+                        <p>VS Code o similar para escribir tu código.</p>
+                    </div>
+                </div>
+                <div class="note">
+                    <p>Asegúrate de tener la base de datos <code>carniceria</code> importada.</p>
+                </div>
+            </div>
+
+            <!-- Slide 3: Inicialización -->
+            <div class="slide" id="slide-3">
+                <h2>Paso 1: Inicialización del Proyecto</h2>
+                <p>Primero, creamos el archivo <code>package.json</code> e instalamos las dependencias necesarias.</p>
+                <pre><code class="language-bash">
+# Inicializar proyecto
+npm init -y
+
+# Instalar dependencias
+npm install express mysql2
+                </code></pre>
+                <ul>
+                    <li><strong>express</strong>: Framework web para manejar rutas y servidor.</li>
+                    <li><strong>mysql2</strong>: Cliente para conectar con la base de datos MySQL.</li>
+                </ul>
+            </div>
+
+            <!-- Slide 4: Arquitectura -->
+            <div class="slide" id="slide-4">
+                <h2>Paso 2: Arquitectura por Capas</h2>
+                <p>Para mantener el código organizado, usaremos una estructura modular:</p>
+                <div class="architecture-diagram">
+                    <div class="layer routes">Routes (Rutas)</div>
+                    <div class="arrow">⬇️</div>
+                    <div class="layer services">Services (Lógica)</div>
+                    <div class="arrow">⬇️</div>
+                    <div class="layer models">Models (Datos)</div>
+                    <div class="arrow">⬇️</div>
+                    <div class="layer db">Database (MySQL)</div>
+                </div>
+            </div>
+
+            <!-- Slide 5: Configuración BD -->
+            <div class="slide" id="slide-5">
+                <h2>Paso 3: Configuración de la Base de Datos</h2>
+                <p>Creamos <code>config/db.js</code> para manejar la conexión.</p>
+                <pre><code class="language-javascript">
+const mysql = require('mysql2');
+
+const db = mysql.createConnection({
+  host: 'localhost',
+  port: 8889, // Ajusta según tu configuración
+  user: 'mauro',
+  password: 'm@ur0_1234*',
+  database: 'carniceria'
+});
+
+db.connect((err) => {
+  if (err) {
+    console.error('Error conectando:', err);
+    process.exit(1);
+  }
+  console.log('Conectado a MySQL');
+});
+
+module.exports = db;
+                </code></pre>
+            </div>
+
+            <!-- Slide 6: Modelo -->
+            <div class="slide" id="slide-6">
+                <h2>Paso 4: El Modelo (Model)</h2>
+                <p><code>models/clienteModel.js</code> se encarga de las consultas SQL directas.</p>
+                <pre><code class="language-javascript">
+const db = require('../config/db');
+
+const ClienteModel = {
+  getAll: (callback) => {
+    const query = 'SELECT * FROM cliente';
+    db.query(query, callback);
+  },
+  deleteById: (id, callback) => {
+    const query = 'DELETE FROM cliente WHERE id = ?';
+    db.query(query, [id], callback);
+  }
+};
+
+module.exports = ClienteModel;
+                </code></pre>
+            </div>
+
+            <!-- Slide 7: Servicio -->
+            <div class="slide" id="slide-7">
+                <h2>Paso 5: El Servicio (Service)</h2>
+                <p><code>services/clienteService.js</code> maneja la lógica de negocio y promesas.</p>
+                <pre><code class="language-javascript">
+const ClienteModel = require('../models/clienteModel');
+
+const ClienteService = {
+  getAllClientes: () => {
+    return new Promise((resolve, reject) => {
+      ClienteModel.getAll((err, results) => {
+        if (err) reject(err);
+        else resolve(results);
+      });
+    });
+  },
+  // ... deleteCliente similar
+};
+
+module.exports = ClienteService;
+                </code></pre>
+            </div>
+
+            <!-- Slide 8: Rutas -->
+            <div class="slide" id="slide-8">
+                <h2>Paso 6: Las Rutas (Routes)</h2>
+                <p><code>routes/clienteRoutes.js</code> define los endpoints HTTP.</p>
+                <pre><code class="language-javascript">
+const express = require('express');
+const router = express.Router();
+const ClienteService = require('../services/clienteService');
+
+router.get('/', async (req, res) => {
+  try {
+    const results = await ClienteService.getAllClientes();
+    res.json(results);
+  } catch (err) {
+    res.status(500).send('Error');
+  }
+});
+
+module.exports = router;
+                </code></pre>
+            </div>
+
+            <!-- Slide 9: App Principal -->
+            <div class="slide" id="slide-9">
+                <h2>Paso 7: El Servidor (App.js)</h2>
+                <p>Finalmente, <code>app.js</code> une todo e inicia el servidor.</p>
+                <pre><code class="language-javascript">
+const express = require('express');
+const clienteRoutes = require('./routes/clienteRoutes');
+
+const app = express();
+const port = 3000;
+
+app.use('/clientes', clienteRoutes);
+
+app.listen(port, () => {
+  console.log(`Servidor en http://localhost:${port}`);
+});
+                </code></pre>
+            </div>
+
+            <!-- Slide 10: Final -->
+            <div class="slide" id="slide-10">
+                <div class="content-wrapper">
+                    <h1>¡Listo!</h1>
+                    <div class="intro-icon">🎉</div>
+                    <p>Has creado una API REST modular y escalable.</p>
+                    <p>Para probarla, ejecuta:</p>
+                    <pre><code class="language-bash">node app.js</code></pre>
+                    <p>Y visita <code>http://localhost:3000/clientes</code></p>
+                </div>
+            </div>
+
+        </main>
+
+        <footer>
+            <button id="prev-btn" disabled>Anterior</button>
+            <span id="slide-indicator">1 / 10</span>
+            <button id="next-btn">Siguiente</button>
+        </footer>
+    </div>
+    <script src="script.js"></script>
+    <script>hljs.highlightAll();</script>
+</body>
+</html>
